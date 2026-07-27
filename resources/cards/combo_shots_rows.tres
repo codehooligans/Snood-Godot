@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Card" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "combo_shots_rows"
+title = "+2 Shots, +2 Rows"
+description = "The ceiling waits two more shots before advancing, but the next level starts two rows taller. Permanent for the rest of the run."
+active = true
+rarity = 1
+rarity_weight = 5.0
+duration_levels = -1
+effect_type = 0
+shots_between_drops_delta = 2
+starting_rows_delta = 2
+safe_row_count_delta = 0
+score_bonus_percent = 0.0
+ability_id = ""
