@@ -8,8 +8,16 @@ class_name Board
 
 const TILE_SIZE: float = 64.0
 const ROW_HEIGHT: float = TILE_SIZE # rows abut with no vertical overlap
-const COLS_EVEN: int = 12
-const COLS_ODD: int = 11
+
+## Every row is COLS_PER_ROW wide now, whichever parity it is -- only the
+## half-tile x_offset (see grid_to_local()) alternates. This matches the
+## reference Snood layout: one row flush-left with a half-tile gap on the
+## right, the next row shifted a half-tile right so it's flush on the right
+## instead. Previously even/odd rows had different widths (12 vs 11), which
+## is also what made the ceiling-advance parity-flip issue possible; a
+## uniform column count can't have that problem, since a piece's column is
+## always in-range no matter which parity its row ends up being.
+const COLS_PER_ROW: int = 11
 
 ## Native pixel size of the placeholder icon.svg texture every piece scene
 ## currently uses -- pieces are scaled down from this to fit TILE_SIZE.
@@ -27,9 +35,12 @@ const NEIGHBOR_OFFSETS_ODD: Array[Vector2i] = [
 ]
 
 const MIN_MATCH_SIZE: int = 3
-const BOARD_WIDTH: float = COLS_EVEN * TILE_SIZE
+## COLS_PER_ROW tiles plus the one half-tile gap that every row has on
+## whichever side it isn't flush against.
+const BOARD_WIDTH: float = COLS_PER_ROW * TILE_SIZE + TILE_SIZE * 0.5
 
 @onready var pieces_container: Node2D = $Pieces
+@onready var danger_zone: ColorRect = $DangerZone
 
 var grid: Dictionary[Vector2i, Piece] = {}
 
@@ -42,8 +53,21 @@ var ceiling_offset: int = 0
 
 func _ready() -> void:
 	_fill_starting_rows(GameManager.effective_starting_rows())
+	_update_danger_zone()
 	GameManager.ceiling_advanced.connect(advance_ceiling)
 	GameManager.game_reset.connect(_on_game_reset)
+
+
+## Repositions the DangerZone band to match GameManager.effective_safe_row_count(),
+## which can change between levels (cards can push it up to +2 over
+## baseline). Only needs to run when that value could have changed --
+## _ready() and level transitions -- since it doesn't depend on
+## ceiling_offset at all (the ceiling's on-screen position is fixed; see
+## grid_to_local()).
+func _update_danger_zone() -> void:
+	var top: float = GameManager.effective_safe_row_count() * ROW_HEIGHT
+	danger_zone.offset_top = top
+	danger_zone.offset_bottom = top + TILE_SIZE
 
 
 ## A stored row's actual on-screen row, accounting for how many rows have
@@ -52,16 +76,11 @@ func _effective_row(row: int) -> int:
 	return row + ceiling_offset
 
 
-## Row width/alignment is permanent, fixed by the row's own number the
-## moment it's created -- NOT recomputed from the current ceiling_offset.
-## Consecutive raw row numbers always alternate correctly (…,-2,-1,0,1,2,…),
-## so a newly inserted row and the row it now sits against always pair up
-## as one 12-wide/one 11-wide, no matter how many advances have happened.
-## (An earlier version keyed this off the *effective* row, which meant a
-## row's width could flip after enough ceiling advances, silently losing or
-## overlapping pieces at the far column -- this version can't do that.)
-func cols_in_row(row: int) -> int:
-	return COLS_EVEN if posmod(row, 2) == 0 else COLS_ODD
+## Every row has the same column count now -- see COLS_PER_ROW. Kept as a
+## function (rather than inlining the constant at call sites) since it used
+## to vary by parity and callers still read naturally either way.
+func cols_in_row(_row: int) -> int:
+	return COLS_PER_ROW
 
 
 ## Local-space pixel center of a grid cell, relative to the Board node.
@@ -259,6 +278,7 @@ func _on_game_reset() -> void:
 	grid.clear()
 	ceiling_offset = 0
 	_fill_starting_rows(GameManager.effective_starting_rows())
+	_update_danger_zone()
 
 
 func _fill_row(row: int) -> void:

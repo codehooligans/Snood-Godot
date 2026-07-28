@@ -21,8 +21,8 @@ GameManager="*res://scripts/autoload/game_manager.gd"
 
 [display]
 
-window/size/viewport_width=848
-window/size/viewport_height=904
+window/size/viewport_width=816
+window/size/viewport_height=1064
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 

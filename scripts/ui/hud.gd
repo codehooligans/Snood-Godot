@@ -13,6 +13,7 @@ extends Control
 @onready var game_over_label: Label = $GameOverLabel
 @onready var main_menu_button: Button = $MainMenuButton
 @onready var level_complete_label: Label = $LevelCompleteLabel
+@onready var next_level_preview_label: Label = $NextLevelPreviewLabel
 @onready var card_choices: HBoxContainer = $CardChoices
 @onready var card_buttons: Array[Button] = [
 	$CardChoices/Card1Button, $CardChoices/Card2Button, $CardChoices/Card3Button,
@@ -36,8 +37,17 @@ func _ready() -> void:
 	_on_piece_queue_changed(GameManager.current_piece_color, GameManager.next_piece_color)
 	_on_shots_until_ceiling_changed(GameManager.shots_until_ceiling)
 	_on_drops_remaining_changed(maxi(GameManager.ADVANCES_TO_WIN - GameManager.ceiling_advances_survived, 0))
-	level_label.text = "Level: %d" % GameManager.current_level
+	_refresh_level_label()
 	_refresh_active_modifiers()
+
+
+func _refresh_level_label() -> void:
+	level_label.text = "Level: %d   Set %d (Round %d/%d)" % [
+		GameManager.current_level,
+		GameManager.set_number_for_level(),
+		GameManager.round_in_set_for_level(),
+		GameManager.LEVEL_GROUP_SIZE,
+	]
 
 
 func _on_score_changed(new_score: int) -> void:
@@ -78,6 +88,8 @@ func _on_main_menu_pressed() -> void:
 
 func _on_level_complete() -> void:
 	level_complete_label.visible = true
+	next_level_preview_label.text = _describe_next_level_preview()
+	next_level_preview_label.visible = true
 	card_choices.visible = true
 	_offered_cards = GameManager.draw_level_up_cards()
 	for i in range(card_buttons.size()):
@@ -95,6 +107,7 @@ func _on_card_button_pressed(index: int) -> void:
 	var picked: Card = _offered_cards[index]
 	var offered := _offered_cards
 	level_complete_label.visible = false
+	next_level_preview_label.visible = false
 	card_choices.visible = false
 	_offered_cards = []
 	GameManager.choose_level_up_card(picked, offered)
@@ -104,6 +117,24 @@ func _on_game_reset() -> void:
 	game_over_label.visible = false
 	main_menu_button.visible = false
 	level_complete_label.visible = false
+	next_level_preview_label.visible = false
 	card_choices.visible = false
-	level_label.text = "Level: %d" % GameManager.current_level
+	_refresh_level_label()
 	_refresh_active_modifiers()
+
+
+## Summarizes how the next level's baseline starting_rows/shots_between_drops
+## differ from the current level's, independent of which of the 3 offered
+## cards the player ends up picking -- see GameManager.preview_next_level_deltas().
+func _describe_next_level_preview() -> String:
+	var deltas := GameManager.preview_next_level_deltas()
+	var rows_delta: int = deltas.get("starting_rows", 0)
+	var shots_delta: int = deltas.get("shots_between_drops", 0)
+	var parts: Array[String] = []
+	if rows_delta != 0:
+		parts.append("Starting Rows %+d" % rows_delta)
+	if shots_delta != 0:
+		parts.append("Shots Between Drops %+d" % shots_delta)
+	if parts.is_empty():
+		return "Next level: no baseline changes"
+	return "Next level: " + ", ".join(parts)

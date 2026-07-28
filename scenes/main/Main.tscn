@@ -10,16 +10,16 @@
 script = ExtResource("1_main")
 
 [node name="Background" type="ColorRect" parent="."]
-offset_right = 848.0
-offset_bottom = 904.0
+offset_right = 816.0
+offset_bottom = 1064.0
 mouse_filter = 2
 color = Color(0.09, 0.09, 0.11, 1)
 
 [node name="LauncherBackground" type="ColorRect" parent="."]
-offset_left = 384.0
-offset_top = 784.0
-offset_right = 464.0
-offset_bottom = 864.0
+offset_left = 368.0
+offset_top = 896.0
+offset_right = 448.0
+offset_bottom = 976.0
 mouse_filter = 2
 color = Color(0.32, 0.32, 0.36, 1)
 
@@ -27,7 +27,7 @@ color = Color(0.32, 0.32, 0.36, 1)
 position = Vector2(40, 64)
 
 [node name="Launcher" parent="." instance=ExtResource("3_launcher")]
-position = Vector2(424, 824)
+position = Vector2(408, 936)
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 

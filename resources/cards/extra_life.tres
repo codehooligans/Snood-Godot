@@ -9,7 +9,6 @@ title = "Extra Life"
 description = "Cancels the next game-over instead of ending the run, once. NOT YET FUNCTIONAL -- Phase 2 (see CLAUDE.md). Leave active = false until GameManager has a banked_abilities hook for \"extra_life\"."
 active = false
 rarity = 2
-rarity_weight = 10.0
 duration_levels = -1
 effect_type = 1
 shots_between_drops_delta = 0

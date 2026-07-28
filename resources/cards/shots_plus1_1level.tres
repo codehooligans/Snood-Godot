@@ -4,13 +4,12 @@
 
 [resource]
 script = ExtResource("1_card")
-id = "shots_plus1_temp"
-title = "+1 Shots Between Drops (3 Levels)"
-description = "The ceiling waits one more shot before advancing. Wears off after 3 levels."
+id = "shots_plus1_1level"
+title = "+1 Shots Between Drops (1 Level)"
+description = "The ceiling waits one more shot before advancing. Wears off after that one level."
 active = true
-rarity = 1
-rarity_weight = 5.0
-duration_levels = 3
+rarity = 0
+duration_levels = 1
 effect_type = 0
 shots_between_drops_delta = 1
 starting_rows_delta = 0

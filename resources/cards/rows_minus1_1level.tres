@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="Card" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = "rows_minus1_1level"
+title = "-1 Starting Rows (1 Level)"
+description = "Next level starts with one fewer row on the board. Wears off after that one level."
+active = true
+rarity = 0
+duration_levels = 1
+effect_type = 0
+shots_between_drops_delta = 0
+starting_rows_delta = -1
+safe_row_count_delta = 0
+score_bonus_percent = 0.0
+ability_id = ""

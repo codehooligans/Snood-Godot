@@ -6,14 +6,13 @@
 script = ExtResource("1_card")
 id = "major_breather"
 title = "Major Breather"
-description = "A big, one-time push of the danger line -- three rows further down. Permanent for the rest of the run."
+description = "A big push of the danger line -- two rows further down. Permanent for the rest of the run."
 active = true
 rarity = 2
-rarity_weight = 10.0
 duration_levels = -1
 effect_type = 0
 shots_between_drops_delta = 0
 starting_rows_delta = 0
-safe_row_count_delta = 3
+safe_row_count_delta = 2
 score_bonus_percent = 0.0
 ability_id = ""

@@ -5,11 +5,10 @@
 [resource]
 script = ExtResource("1_card")
 id = "danger_buffer_plus1"
-title = "+1 Danger Buffer"
+title = "-1 Danger Buffer"
 description = "Pushes the danger line one row further down. Permanent for the rest of the run."
 active = true
 rarity = 0
-rarity_weight = 1.0
 duration_levels = -1
 effect_type = 0
 shots_between_drops_delta = 0

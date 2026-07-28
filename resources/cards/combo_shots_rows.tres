@@ -9,7 +9,6 @@ title = "+2 Shots, +2 Rows"
 description = "The ceiling waits two more shots before advancing, but the next level starts two rows taller. Permanent for the rest of the run."
 active = true
 rarity = 1
-rarity_weight = 5.0
 duration_levels = -1
 effect_type = 0
 shots_between_drops_delta = 2
