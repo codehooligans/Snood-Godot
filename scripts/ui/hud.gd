@@ -54,12 +54,25 @@ func _on_score_changed(new_score: int) -> void:
 	score_label.text = "Score: %d" % new_score
 
 
-func _on_shots_until_ceiling_changed(value: int) -> void:
-	next_drop_label.text = "Next Drop: %d" % value
+## Once GameManager.ceiling_advances_survived reaches ADVANCES_TO_WIN, no
+## further ceiling advance will happen this level (see
+## GameManager.register_shot_fired()) -- the countdown shown here just
+## ticks down to the level actually ending, so the label switches from
+## "Next Drop" to "Final Shots" to stop implying another row is coming.
+func _on_shots_until_ceiling_changed(_value: int) -> void:
+	_refresh_next_drop_label()
 
 
 func _on_drops_remaining_changed(value: int) -> void:
 	drops_remaining_label.text = "Drops Left: %d" % value
+	_refresh_next_drop_label()
+
+
+func _refresh_next_drop_label() -> void:
+	if GameManager.ceiling_advances_survived >= GameManager.ADVANCES_TO_WIN:
+		next_drop_label.text = "Final Shots: %d" % GameManager.shots_until_ceiling
+	else:
+		next_drop_label.text = "Next Drop: %d" % GameManager.shots_until_ceiling
 
 
 func _refresh_active_modifiers() -> void:

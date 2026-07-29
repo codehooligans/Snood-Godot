@@ -43,10 +43,10 @@ theme_override_font_sizes/font_size = 22
 text = "Score: 0"
 
 [node name="ActiveModifiersLabel" type="Label" parent="."]
-offset_left = 56.0
-offset_top = 954.0
-offset_right = 362.0
-offset_bottom = 1011.0
+offset_left = 40.0
+offset_top = 984.0
+offset_right = 776.0
+offset_bottom = 1059.0
 theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
 text = ""

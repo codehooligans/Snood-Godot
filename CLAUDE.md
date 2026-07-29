@@ -102,7 +102,7 @@ The old per-color scenes (`snoods/snood_*.tscn`, one each for Geji/Jake/Midoribe
   - the board becomes completely empty (`Board.grid` empty), or
   - the player survives a fixed number of ceiling advances without losing. This target is **4 advances, and does not scale with level** — difficulty comes from the baseline curve and cards below, not from a growing survive-target.
 
-**Planned fix (not yet implemented, next phase, identified 2026-07-28):** currently the survive-N-advances win check (`GameManager.register_ceiling_survived()`) fires the instant the Nth ceiling advance resolves — which means Board has already inserted and filled that final row before `trigger_level_complete()` cuts to the card-picker screen. The player never gets to fire a single shot at that last row; it just appears and the level ends, which reads as pointless rather than climactic. Agreed fix: let the final row-insert happen as normal, but don't end the level yet — give the player one more full `effective_shots_between_drops()` cycle against the resulting board, and only trigger level-complete when *that* shot counter naturally reaches zero (no 5th ceiling advance/row-insert happens; `Drops Left` is already showing 0 by this point). Also requires an HUD label change: once `ceiling_advances_survived >= ADVANCES_TO_WIN` (i.e. `Drops Left: 0`), `Hud`'s "Next Drop: N" label should switch to **"Final Shots: N"** for that last stretch — same `shots_until_ceiling` countdown value, just re-labeled, since no further drop is actually coming.
+**Final-stretch sequencing (implemented 2026-07-28):** reaching `ADVANCES_TO_WIN` survived advances does *not* end the level immediately. `GameManager.register_ceiling_survived()` (called by `Board.advance_ceiling()` after the Nth row insert resolves without a loss) just records the survival — `trigger_level_complete()` is deliberately not called there. Instead, `register_shot_fired()` checks `ceiling_advances_survived >= ADVANCES_TO_WIN` when the shot counter would otherwise trigger a *5th* ceiling advance: if so, it calls `trigger_level_complete()` directly instead of inserting another row. Net effect: the player gets one full `effective_shots_between_drops()` cycle to actually play against the final inserted row before the level ends, instead of the row appearing and the level ending in the same instant (the previous behavior, which read as pointless since the last row was never actually played against). `Hud`'s "Next Drop: N" label switches to **"Final Shots: N"** for that last stretch (same `shots_until_ceiling` countdown, just re-labeled) once `ceiling_advances_survived >= ADVANCES_TO_WIN` (i.e. `Drops Left: 0`), via `Hud._refresh_next_drop_label()`.
 
 ### Baseline per-level curve (group-based, revised 2026-07-27)
 
@@ -220,30 +220,45 @@ Triggered/banked ability cards (`EffectType.TRIGGERED_ABILITY`) — e.g. **"Extr
 
 ## Planned: special Snood pieces
 
-**Not yet scheduled to a phase** — captured here so it doesn't get lost, per the same "when we get a chance" priority as everything else in this section. Do not start building this without picking it up in conversation first; several design questions below are genuinely unresolved.
+**Not yet scheduled to a phase** — captured here so it doesn't get lost, per the same "when we get a chance" priority as everything else in this section. The design below is decided and ready to implement once it's picked up; do not start building without confirming in conversation first that this is the phase being worked on.
 
 ### What "special Snoods" means here
 
-The 7 regular pieces (`snoods/`) are the ones you launch and match by color. Classic Snood also has non-regular pieces that appear *on the board* or otherwise affect play, sourced from the user's research (a 2026-07-26 web search, not directly verified against the original game):
-- **Numbskull** — a blocking piece that can't be matched directly by color.
-- **Wild Card** — matches with any Snood color.
-- **Cutter** — clears an entire row/line.
-- A bomb-like piece (exact name not recalled, "release-version-dependent" per the same search) that clears a wide area around where it lands, rather than a full row.
-- Possibly a "Ghost" or other rare modifiers, described as varying by release version — the least concrete of the set.
+The 7 regular pieces (`snoods/`) are the ones you launch and match by color. Classic Snood also has non-regular pieces that appear *on the board* or otherwise affect play. The initial 4-piece set below is sourced from the user's own notes (2026-07-29), refining/superseding the earlier speculative 2026-07-26 web-search list:
+- **Numbskull** — a color-less blocking piece.
+- **Wild Card** — opportunistically joins an adjacent match on landing.
+- **Rowbuilder ("Rowf")** — converts a 5-wide span of the landed row to one color.
+- **Cutter ("Stone")** — clears its immediate neighbors, then is consumed.
 
 ### Direction agreed so far
 
-- Architect these the same way as the card system: definable as Godot `Resource` files (a `SpecialSnood`-style resource, analogous to `Card`) in their own folder, editable in the Inspector without code changes for anything that's a simple behavior.
-- Same inverted rarity-weight convention as cards (higher weight = rarer, probability ∝ `1/weight` — see `Card.get_rarity_weight()`) — special pieces should show up less often than the 7 regular colors.
-- **Shooter-only spawn pool, separate from the board-fill pool.** These should never appear via `Board._fill_starting_rows()` / the ceiling-advance row fill (`_fill_row()`) — only ever loaded into the launcher's current/next queue, the same slots `GameManager.current_piece_color`/`next_piece_color` occupy today. This likely means `GameManager`'s piece-queue logic needs to draw from two pools (regular colors, weighted-rare specials) rather than one, which is a real change to `_random_color()`/`advance_piece_queue()`, not just new data.
+- Architect these the same way as the card system: definable as Godot `Resource` files (a `SpecialSnood`-style resource, analogous to `Card`) in their own folder, editable in the Inspector without code changes for anything that's a simple behavior. Identity is string-`id`-based (not the `PieceColor` enum) — see "Related, done" below for why.
+- Same inverted rarity-weight convention as cards (higher weight = rarer, probability ∝ `1/weight` — see `Card.get_rarity_weight()`) — special pieces should show up less often than the 7 regular colors. Actual weight numbers are TBD at implementation time; the two pools below are tuned independently.
+- **Two separate spawn pools, not one** (corrects an earlier assumption that all specials would be shooter-only): Numbskull is the one exception that spawns via the **board-fill pool** — `Board._fill_starting_rows()` / the ceiling-advance row fill (`_fill_row()`) — rarely, alongside the 7 regular colors. Wild Card, Rowbuilder, and Cutter are **shooter-only**, rarely replacing what would otherwise be loaded into the launcher's current/next queue (`GameManager.current_piece_color`/`next_piece_color`). This means `GameManager`'s piece-queue logic needs its own weighted-rare draw for the shooter pool, and `Board`'s row-fill needs a separate weighted-rare draw of its own for Numbskull — two distinct pools, not a shared one.
+- Special pieces are **exempt from `GameManager.color_counts`** and the "only queue colors present on the board" rule (`_random_color()`) — confirmed by construction, since none of the four are a `PieceColor` at all.
 
-### Open questions to resolve before implementation
+### Piece designs (decided 2026-07-29, ready to implement when scheduled)
 
-- **Numbskull removal**: if it can't be matched by color, what *does* clear it — adjacent pops knocking it loose (gravity treats it like any other piece once its neighbors are gone), a minimum number of hits, or only a Cutter/bomb piece?
-- **Wild Card semantics**: does it lock in as a specific color the instant it lands (simplest — reuse existing matching code unchanged), or does it stay "any color" permanently and get treated specially by `get_connected_group()`'s flood fill? The latter is a real change to core matching logic, not just a new piece type.
-- **Cutter's "row"**: both row parities are 11 columns wide now (one flush-left, one flush-right, hex-offset stagger) and rows are keyed by a permanent raw row number with a `ceiling_offset` — "clear the entire row" needs a precise definition against that model (all pieces sharing the landed piece's raw row? Its current effective row?).
-- **Bomb's radius**: fixed tile radius, or something scaled to board size?
-- Do special pieces interact with `GameManager.color_counts` / the "only queue colors present on the board" rule at all, or are they exempt (they're not a `PieceColor`, so probably exempt by construction — worth confirming explicitly when this gets designed).
+**Numbskull** — board-fill pool only.
+- Cannot be matched/popped directly by color; excluded from `get_connected_group()`'s color-match eligibility entirely.
+- Removal is purely structural, no bespoke mechanic: once none of its neighbors keep it connected to the ceiling, it falls via the same floating-piece/gravity check (`drop_floating()`) that already applies to every other piece. It still needs to count as a valid traversal node in the connectivity/floating check (so pieces beyond it aren't miscounted as floating) even though it's excluded from color-match grouping.
+
+**Wild Card** — shooter pool only.
+- On landing, checks its immediate neighbors for existing eligible match groups (same-color groups of size ≥ `MIN_MATCH_SIZE`, not counting the Wild Card itself).
+- Exactly one eligible color adjacent: joins that group, and the combined group (Wild Card included) pops together.
+- Multiple eligible colors adjacent (e.g. a Jake pair and a Zod pair both touching it): which single group it joins is randomized — it never joins/pops more than one color's group at once.
+- No eligible adjacent group at landing: fizzles immediately into an ordinary piece of a randomly chosen regular color. There is no lingering "wild" state — the special behavior only ever evaluates once, at the instant it lands — so `get_connected_group()`'s flood-fill logic never needs to treat any piece as permanently color-agnostic.
+
+**Rowbuilder ("Rowf")** — shooter pool only.
+- On landing, picks one random regular color, then converts every *existing* piece (including Numbskulls) within a 5-column-wide span of the landed row to that color. Currently-empty cells within the span are left empty — the effect only converts pieces that are already there, it doesn't spawn new ones into gaps.
+- The span is simply the landing column plus the 2 columns to its left and 2 to its right (5 total, no shifting/re-centering logic). Near a row edge, whichever of those columns don't exist are just clipped/ignored — e.g. landing at column 0 only affects columns 0-2 (3 columns, not 5). Deliberately the simple version over the earlier "shift to stay in-bounds" idea — not worth the extra complexity.
+- After conversion, run the normal match/pop resolution (`get_connected_group()` / `pop_group()` / `drop_floating()`) exactly as after any other placement — the now-uniform-colored cells will typically pop immediately via the standard 3+-match check, cascading into the usual gravity drop. The conversion step is the only new mechanic; everything downstream reuses existing Board logic unchanged.
+
+**Cutter ("Stone")** — shooter pool only.
+- On landing, clears every piece within a 1-tile radius (immediate hex-neighbors only — a fixed radius, not scaled to board size), then the Cutter itself is also removed (fully consumed, one-shot like a classic bomb piece).
+- Cleared neighbors feed into the same scoring/`drop_floating()` cascade as a normal pop.
+
+**Future idea, not scheduled:** a "Cross" variant of Rowbuilder — instead of a 5-wide horizontal span, converts the landing piece's up/down/left/right immediate neighbors plus itself (a plus-shape) to one random color. Noted for later, not part of the initial 4-piece set.
 
 ### Related, done: resource-ify the regular 7 pieces
 
@@ -251,4 +266,4 @@ The 7 regular pieces (`snoods/`) are the ones you launch and match by color. Cla
 
 **Deliberately keeping `PieceColor` as an enum, not converting it to a dynamic/folder-scanned identity like `Card.id`.** The question came up (2026-07-27) of whether `PieceColor` itself should be replaced by scanning `resources/pieces/` at load time, the same way `CardLibrary` scans for cards. Decided against it: `PieceColor` is load-bearing well beyond visual data — `Board`'s grid, `GameManager.color_counts`, the flood-fill matching (`piece_color == target_color`), several typed `Dictionary[PieceColor, ...]`s, signal signatures — and the 7-color roster is a fixed, closed set by design, not something expected to grow. Converting all of that to string-keyed identity would touch most of the core matching code for no real benefit, since nothing needs the regular colors to be extensible.
 
-**Where dynamic loading actually belongs is the special pieces above.** Those *are* meant to grow over time and *do* need per-piece settings the regular 7 don't (shooter-only spawn pool, rarity weight, behavior type). So the special-piece pool should get its **own** dynamic, folder-scanned, string-id system — mirroring `CardLibrary`, entirely separate from `PieceColor` — rather than trying to unify both piece kinds under one dynamic identity system built around today's enum. `Board`/`Launcher`/`GameManager` will eventually need to handle both: enum-keyed regular pieces (matched by color) and string-id-keyed special pieces (which may not even be matched by color at all — see the Wild Card/Numbskull open questions above).
+**Where dynamic loading actually belongs is the special pieces above.** Those *are* meant to grow over time and *do* need per-piece settings the regular 7 don't (which spawn pool, rarity weight, behavior type). So the special-piece pool should get its **own** dynamic, folder-scanned, string-id system — mirroring `CardLibrary`, entirely separate from `PieceColor` — rather than trying to unify both piece kinds under one dynamic identity system built around today's enum. `Board`/`Launcher`/`GameManager` will eventually need to handle both: enum-keyed regular pieces (matched by color) and string-id-keyed special pieces (which, per the piece designs above, are only ever matched by color transiently — Wild Card at landing, Rowbuilder's converted cells — never as a permanent flood-fill exception).

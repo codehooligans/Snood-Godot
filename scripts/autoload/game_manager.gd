@@ -158,12 +158,19 @@ func trigger_level_complete() -> void:
 
 
 ## Called by the launcher each time a piece is fired. Every
-## effective_shots_between_drops() shots, the ceiling drops a row.
+## effective_shots_between_drops() shots, the ceiling drops a row -- unless
+## the survive-N-advances win condition has already been met (see
+## register_ceiling_survived() below), in which case this shot-cycle is the
+## "final stretch": no further row gets inserted, and reaching zero here
+## ends the level outright instead of triggering another advance.
 func register_shot_fired() -> void:
 	_set_shots_until_ceiling(shots_until_ceiling - 1)
 	if shots_until_ceiling <= 0:
-		_set_shots_until_ceiling(effective_shots_between_drops())
-		ceiling_advanced.emit()
+		if ceiling_advances_survived >= ADVANCES_TO_WIN:
+			trigger_level_complete()
+		else:
+			_set_shots_until_ceiling(effective_shots_between_drops())
+			ceiling_advanced.emit()
 
 
 func _set_shots_until_ceiling(value: int) -> void:
@@ -172,10 +179,14 @@ func _set_shots_until_ceiling(value: int) -> void:
 
 
 ## Called by Board after a ceiling advance resolves without ending the game.
+## Deliberately does NOT end the level the instant ADVANCES_TO_WIN is reached
+## -- that would mean the row Board just inserted and filled appears only to
+## have the level end before the player ever gets a shot at it. Instead this
+## just records the survival (so `Drops Left` reads 0); register_shot_fired()
+## is what actually ends the level, once the player finishes out one more
+## full shots_between_drops cycle against this final board.
 func register_ceiling_survived() -> void:
 	_set_ceiling_advances_survived(ceiling_advances_survived + 1)
-	if ceiling_advances_survived >= ADVANCES_TO_WIN:
-		trigger_level_complete()
 
 
 func _set_ceiling_advances_survived(value: int) -> void:
